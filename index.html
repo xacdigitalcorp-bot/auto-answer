@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>自動接聽｜02:47</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="rotate-notice" role="status" hidden>
+    <svg width="66" height="66" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="19" y="7" width="26" height="50" rx="5"/>
+      <path d="M29 51h6M54 39a24 24 0 0 0-2-20m-1 9 1-9 8 4M10 25a24 24 0 0 0 2 20m1-9-1 9-8-4"/>
+    </svg>
+    <strong id="rotate-title"></strong>
+    <span id="rotate-hint"></span>
+  </div>
+  <div id="app" class="phone-shell" data-state="lock">
+    <!-- 擬真手機前置鏡頭膠囊（僅電腦大螢幕顯示，手機端原生已有） -->
+    <div class="phone-island" aria-hidden="true"></div>
+    <!-- 頂部手機狀態列 -->
+    <header class="status-bar" aria-live="polite">
+      <div class="status-left">
+        <select id="language" aria-label="語言 / Language / 言語"><option value="0">繁中</option><option value="1">English</option><option value="2">日本語</option></select><span id="clock-text" class="clock">02:47</span>
+        <span id="call-counter" class="counter" hidden>01 / 20</span>
+      </div>
+      <div class="status-right">
+        <span id="signal-bars" class="signal-bars" title="剩餘求援訊號（誤掛真人會扣除）" aria-label="剩餘訊號 3 格">
+          <i class="bar on"></i>
+          <i class="bar on"></i>
+          <i class="bar on"></i>
+        </span>
+        <button id="mute-btn" class="icon-btn" type="button" aria-label="切換音效" title="切換音效"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M2 9h4l6-5v16l-6-5H2Z"/><g stroke="currentColor" stroke-width="2" fill="none"><path class="sound-on" d="M15 8q4 4 0 8m3-11q7 7 0 14"/><path class="sound-off" d="m15 9 7 7m0-7-7 7"/></g></svg></button><span class="battery"></span></div></header>
+
+    <!-- 1. 鎖定畫面 / 開始頁 -->
+    <section id="screen-lock" class="screen screen-lock active">
+      <div class="lock-top">
+        <svg width="21" height="24" viewBox="0 0 20 24" fill="white"><rect x="2" y="10" width="16" height="13" rx="3"/><path d="M5 11V7a5 5 0 1 1 10 0v4" fill="none" stroke="white" stroke-width="2.5"/></svg>
+        <div class="lock-date">12 月 17 日　星期四</div>
+        <div class="lock-time">02:47</div>
+      </div>
+      <div class="lock-footer">
+        <div id="best-record" hidden></div>
+        <div class="notice">
+          <div class="noti-head"><svg width="26" height="26" viewBox="0 0 30 30"><rect width="30" height="30" fill="#32c766" rx="7"/><path fill="white" d="M5 10q0-2 2-2h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2Zm16 3 5-4v12l-5-4Z"/></svg><b>自動接聽</b><small>剛剛</small></div>
+          <p>今晚有 20 通視訊。先看清楚對方的臉。</p>
+          <p>真人會自動接通。看到黑淚、裂嘴、第三眼或消失的嘴，立刻按<b>掛斷</b>。</p>
+          <small>誤掛 3 次會斷訊，接通偽人就結束。</small>
+        </div>
+        <button id="start-btn">開始接聽</button>
+        <div class="modes"><button id="daily"></button><button id="practice">先練習辨識 ›</button></div>
+      </div>
+    </section>
+
+    <!-- 2. 主遊玩畫面：來電中 -->
+    <main id="screen-call" class="screen screen-call" hidden>
+      
+      <div class="video-stage">
+        <canvas id="portrait-canvas" width="420" height="740"></canvas>
+        <div class="cctv-vignette"></div>
+        <div class="cctv-scanlines"></div>
+      </div>
+
+      <!-- 來電資訊（上方） -->
+      <div id="intrusion" hidden></div><div class="caller-header">
+        <div id="caller-tag" class="caller-tag">視訊來電</div>
+        <h1 id="caller-name" class="caller-name">媽媽</h1>
+        <div class="caller-meta">
+          <span id="caller-number" class="caller-number">0912-345-678</span>
+          <span class="dot">·</span>
+          <span id="caller-location" class="caller-location">台北市</span>
+        </div>
+      </div>
+
+      <!-- 即時語音轉文字預覽（中下方） -->
+      <div class="lower"><div class="caption-wrap">
+        <div id="live-transcript" class="live-transcript" aria-live="assertive">
+          <span class="rec-dot"></span>
+          <span id="transcript-text">連線中…</span>
+        </div>
+        <div id="feedback-toast" class="feedback-toast" hidden></div>
+      </div>
+
+      <!-- 倒數進度條 + 唯一紅色【掛斷】鍵 -->
+      <div class="call-controls">
+        <div class="countdown-box">
+          <div class="countdown-label">
+            <span id="countdown-status">自動接聽倒數</span>
+            <strong id="countdown-num">3.0s</strong>
+          </div>
+          <div class="countdown-track">
+            <div id="countdown-fill" class="countdown-fill"></div>
+          </div>
+        </div>
+
+        <button id="hangup-btn" class="hangup-btn" type="button" aria-label="掛斷來電">
+          <span class="hangup-icon" aria-hidden="true"><svg viewBox="0 0 40 24" width="37" height="23" fill="white"><path d="M1 15Q1 4 20 4T39 15L38 19Q37 21 34 20L28 18Q26 17 26 15V12Q20 10 14 12V15Q14 17 12 18L6 20Q3 21 2 19Z"/></svg></span>
+          <span class="hangup-label">掛斷</span>
+        </button>
+        <div class="control-sub">真人不用按，偽人請掛斷</div>
+      </div>
+
+      </div><!-- 接通瞬間 / 驚嚇覆蓋層 -->
+      <div id="aftercall" hidden>
+        <div id="false-credit">
+          <div id="false-time"></div>
+          <strong id="false-title"></strong>
+          <span id="false-message"></span>
+        </div>
+      </div>
+      <div id="jumpscare-overlay" class="jumpscare-overlay" hidden>
+        <canvas id="scare-canvas" width="420" height="740"></canvas>
+        <div class="scare-caption">
+          <div id="scare-status" class="scare-status">通話中 00:01</div>
+          <div id="scare-line" class="scare-line">你在看哪裡？</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3. 結算畫面：擬真手機通話紀錄戰績卡 -->
+    <section id="screen-ending" class="screen" hidden>
+      <div class="ending-art"></div>
+      <div class="ending-story" aria-live="polite">
+        <div id="ending-time"></div>
+        <h2 id="ending-title"></h2>
+        <div id="ending-faces"></div>
+        <div id="ending-message"></div>
+      </div>
+      <button id="ending-skip" type="button"></button>
+    </section>
+    <section id="screen-extra" class="screen" hidden>
+      <div class="extra-header"><span>02:47　·　21 / 20</span><h2 id="extra-name"></h2><span id="extra-source"></span></div>
+      <div id="extra-face"></div>
+      <div id="extra-line"></div>
+      <button id="answer-extra" type="button"></button>
+    </section>
+    <section id="screen-result" class="screen screen-result" hidden>
+      <div class="result-nav">
+        <button id="home-btn" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+        <span id="score-caption"></span>
+      </div>
+      <div class="result-card" id="result-card">
+        <button id="log-btn" type="button" aria-controls="details">
+          <span id="score-ghost" aria-hidden="true"></span>
+          <img id="score-image" alt="">
+          <span id="score-note"></span>
+        </button>
+        <div class="readout">
+        <div class="result-header">
+          <div>
+            <div id="result-time" class="result-time">02:51 通話紀錄</div>
+            <h2 id="result-title" class="result-title">你接通了不該接的電話</h2>
+          </div>
+          <div id="result-rank" class="result-rank">C</div>
+        </div>
+
+        <div id="result-cause" class="result-cause"></div>
+
+        <div class="result-stats">
+          <div class="stat-item">
+            <span class="stat-val" id="stat-survived">0 / 20</span>
+            <span class="stat-key">存活通數</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val" id="stat-blocked">0</span>
+            <span class="stat-key">識破偽人</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-val" id="stat-mistakes">0</span>
+            <span class="stat-key">誤掛真人</span>
+          </div>
+        </div>
+
+        </div>
+      </div>
+      <div id="details" hidden>
+        <div class="log-section-title">最近通話明細</div>
+        <ul id="call-log-list" class="call-log-list"></ul>
+      </div>
+
+      <div class="result-actions">
+        <button id="share-btn" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 2H4a2 2 0 0 0-2 2c0 10 8 18 18 18a2 2 0 0 0 2-2v-3l-5-2-2.5 2.4a16 16 0 0 1-8-8L9 7 7 2Z"/><path d="M13 7h9m-4-4 4 4-4 4"/></svg>
+          <span></span>
+        </button>
+        <button id="menu-btn" type="button" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V11a1 1 0 0 0-1-1h-2"/></svg>
+          <span></span>
+        </button>
+        <button id="retry-btn" type="button">
+          <svg aria-hidden="true" viewBox="0 0 32 32">
+            <path fill="currentColor" stroke="none" d="M4.8 5.5h3.6c.9 0 1.6.6 1.8 1.4l1.1 4.4c.2.7 0 1.4-.6 1.9l-2 1.8a19 19 0 0 0 8.3 8.3l1.8-2c.5-.6 1.2-.8 1.9-.6l4.4 1.1c.8.2 1.4.9 1.4 1.8v3.6c0 1.1-.9 2-2 1.9A23 23 0 0 1 2.9 7.5c-.1-1.1.8-2 1.9-2Z"/>
+            <path stroke-width="2.9" d="M28.2 17.2A8.3 8.3 0 0 0 15.5 7.5m4.8-4.8-4.8 4.8 4.8 4.8"/>
+          </svg>
+          <span></span>
+        </button>
+      </div>
+      <dialog id="share-sheet" aria-labelledby="sheet-title">
+        <h2 id="sheet-title"></h2>
+        <button id="copy-btn" type="button"></button>
+        <a id="save-btn" download></a>
+        <button id="close-sheet" type="button"></button>
+      </dialog>
+    </section>
+    <div class="phone-home-bar" aria-hidden="true"></div>
+  </div>
+
+  <script src="./sounds.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./calls.js"></script>
+  <script src="./portrait.js"></script>
+  <script src="./score.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
